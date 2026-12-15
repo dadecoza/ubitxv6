@@ -373,10 +373,10 @@ void processCatCommand(uint8_t* cmd) {
       reply_status.Dummy = 0;
       reply_status.HighSwrDetected = 0;
       reply_status.PowerOutputMeter = 0xF;
-      reply_status.PttOff = !globalSettings.txActive;
+      reply_status.PttOff = 0;
       reply_status.SplitOff = globalSettings.splitOn;//Yaesu's documentation says that 1 = split off, but as of 2020-05-04 hamlib reads (*split = (p->tx_status & 0x20) ? RIG_SPLIT_ON : RIG_SPLIT_OFF), so do what hamlib wants
 
-      response[0] = *(uint8_t*)&reply_status;
+      response[0] = globalSettings.txActive ? *(uint8_t*)&reply_status : 0xFF;
       break;
     }
 
