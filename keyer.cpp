@@ -45,6 +45,9 @@ static const unsigned int cwAdcDashTo = 800;
  * each time it is called, the cwTimeOut is pushed further into the future
  */
 void cwKeydown(){
+  if (!globalSettings.txActive) {
+    return;
+  }
   toneAC2(PIN_CW_TONE, globalSettings.cwSideToneFreq);
   digitalWrite(PIN_CW_KEY, 1);
 
@@ -128,7 +131,7 @@ void cwKeyer(void){
         cwKeyUp();
       }
       else{
-        if (0 < globalSettings.cwExpirationTimeMs && globalSettings.cwExpirationTimeMs < millis()){
+        if (globalSettings.txActive && int32_t(millis() - globalSettings.cwExpirationTimeMs) >= 0){
           globalSettings.cwExpirationTimeMs = 0;
           stopTx();
         }
@@ -152,7 +155,7 @@ void cwKeyer(void){
              keyerState = CHK_DIT;
           }
           else{
-            if (0 < globalSettings.cwExpirationTimeMs && globalSettings.cwExpirationTimeMs < millis()){
+            if (globalSettings.txActive && int32_t(millis() - globalSettings.cwExpirationTimeMs) >= 0){
               globalSettings.cwExpirationTimeMs = 0;
               stopTx();
             }
@@ -193,7 +196,7 @@ void cwKeyer(void){
           break;
     
         case KEYED:
-          if (millis() > ktimer) { // are we at end of key down ?
+          if (int32_t(millis() - ktimer) >= 0) { // are we at end of key down ?
             cwKeyUp();
             ktimer = millis() + globalSettings.cwDitDurationMs; // inter-element time
             keyerState = INTER_ELEMENT; // next state
@@ -206,7 +209,7 @@ void cwKeyer(void){
         case INTER_ELEMENT:
           // Insert time between dits/dahs
           update_PaddleLatch(1); // latch paddle state
-          if (millis() > ktimer) { // are we at end of inter-space ?
+          if (int32_t(millis() - ktimer) >= 0) { // are we at end of inter-space ?
             if (keyerControl & DIT_PROC) { // was it a dit or dah ?
               keyerControl &= ~(DIT_L + DIT_PROC); // clear two bits
               keyerState = CHK_DAH; // dit done, check for dah

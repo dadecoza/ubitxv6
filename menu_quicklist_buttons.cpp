@@ -7,6 +7,7 @@
 #include "nano_gui.h"
 #include "scratch_space.h"
 #include "settings.h"
+#include "tuner.h"
 #include "utils.h"
 
 static const unsigned int LAYOUT_BUTTON_X = 180;
@@ -67,8 +68,9 @@ const uint8_t QUICKLIST_MENU_NUM_BUTTONS = sizeof(quickListMenuButtons)/sizeof(q
 
 void osQuickListRecall(uint8_t index)
 {
-  SetActiveVfoFreq(globalSettings.quickList[index].frequency);
   SetActiveVfoMode(globalSettings.quickList[index].mode);
+  SetActiveVfoFreq(globalSettings.quickList[index].frequency);
+  setFrequency(GetActiveVfoFreq());
 }
 
 void osQuickListSave(uint8_t index)

@@ -66,27 +66,6 @@ unsigned char doingCAT = 0;
  */
 
 /**
- * The PTT is checked only if we are not already in a cw transmit session
- * If the PTT is pressed, we shift to the ritbase if the rit was on
- * flip the T/R line to T and update the display to denote transmission
- */
-
-void checkPTT(){
-  //we don't check for ptt when transmitting cw
-  if (globalSettings.cwExpirationTimeMs > 0){
-    return;
-  }
-    
-  if(digitalRead(PIN_PTT) == 0 && !globalSettings.txActive){
-    startTx(TuningMode_e::TUNE_SSB);
-    delay(50); //debounce the PTT
-  }
-	
-  if (digitalRead(PIN_PTT) == 1 && globalSettings.txActive)
-    stopTx();
-}
-
-/**
  * The settings are read from EEPROM. The first time around, the values may not be 
  * present or out of range, in this case, some intelligent defaults are copied into the 
  * variables.
@@ -116,8 +95,8 @@ void initPorts(){
   pinMode(PIN_CW_TONE, OUTPUT);
   digitalWrite(PIN_CW_TONE, 0);
   
-  pinMode(PIN_TX_RXn,OUTPUT);
-  digitalWrite(PIN_TX_RXn, 0);
+  digitalWrite(PIN_TX_RXn, LOW);
+  pinMode(PIN_TX_RXn, OUTPUT);
 
   pinMode(PIN_TX_LPF_A, OUTPUT);
   pinMode(PIN_TX_LPF_B, OUTPUT);
@@ -132,19 +111,22 @@ void initPorts(){
 
 void setup()
 {
-  Serial.begin(38400);
+  initPorts();
+  Serial.begin(38400, SERIAL_8N2);
   Serial.flush();
 
   initSettings();
   displayInit();
   initTouch();
-  initPorts();
   initOscillators();
   setFrequency(globalSettings.vfoA.frequency);
 
-  //Run initial calibration routine if button is pressed during power up
-  if(ButtonPress_e::NotPressed != CheckTunerButton()){
-    LoadDefaultSettings();
+  // Setup can also be called after a settings reset. Only a boot can
+  // enter calibration through the startup gesture.
+  static bool first_setup = true;
+  const bool calibrate = first_setup && ButtonPress_e::NotPressed != CheckTunerButton();
+  first_setup = false;
+  if (calibrate) {
     setupTouch();
     SetActiveVfoMode(VfoMode_e::VFO_MODE_USB);
     setFrequency(10000000L);
@@ -166,7 +148,7 @@ void loop(){
   if(TuningMode_e::TUNE_CW == globalSettings.tuningMode){
     cwKeyer();
   }
-  else if(!globalSettings.txCatActive){
+  else {
     checkPTT();
   }
 
@@ -178,7 +160,7 @@ void loop(){
   }
     
   ButtonPress_e tuner_button = CheckTunerButton();
-  Point touch_point;
+  Point touch_point{};
   ButtonPress_e touch_button = checkTouch(&touch_point);
   int16_t knob = enc_read();
   runActiveMenu(tuner_button,touch_button,touch_point,knob);

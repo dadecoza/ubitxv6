@@ -4,7 +4,7 @@
 #include <Arduino.h>//only needed for debugging's Serial.print stuff
 #include "nano_gui.h"//redrawVFOs() function
 #include "settings.h"
-#include "si5351.h"
+#include "tuner.h"
 
 /**
  * These are the "magic" indices where these user changable settinngs are stored in the EEPROM
@@ -67,7 +67,7 @@ void LoadDefaultSettings()
   globalSettings.vfoB.mode = VFO_MODE_USB;
 
   for(uint8_t i = 0; i < NUM_QUICKLIST_SETTINGS; ++i){
-    globalSettings.quickList[i].frequency = i*1000000;
+    globalSettings.quickList[i].frequency = i*1000000UL;
     globalSettings.quickList[i].mode = VfoMode_e::VFO_MODE_LSB;
   }
 
@@ -96,12 +96,12 @@ void LoadDefaultSettings()
 
 void LoadSettingsFromEeprom()
 {
-  LoadSane(globalSettings.usbCarrierFreq,EEPROM_ADDR_USB_CAL,11048000UL,11060000UL);
-  LoadSane(globalSettings.vfoA.frequency,EEPROM_ADDR_VFO_A_FREQ,SI5351_MIN_FREQUENCY_HZ,SI5351_MAX_FREQUENCY_HZ);
-  LoadSane(globalSettings.vfoB.frequency,EEPROM_ADDR_VFO_B_FREQ,SI5351_MIN_FREQUENCY_HZ,SI5351_MAX_FREQUENCY_HZ);
-  LoadSane(globalSettings.cwSideToneFreq,EEPROM_ADDR_CW_SIDETONE,100UL,2000UL);
-  LoadSane(globalSettings.cwDitDurationMs,EEPROM_ADDR_CW_DIT_TIME,10U,1000U);
-  if(LoadSane(globalSettings.cwActiveTimeoutMs,EEPROM_ADDR_CW_DELAYTIME,10U,100U)){
+  LoadCalibrationFromEeprom();
+  LoadSane(globalSettings.vfoA.frequency,EEPROM_ADDR_VFO_A_FREQ,MIN_DIAL_HZ,MAX_DIAL_HZ);
+  LoadSane(globalSettings.vfoB.frequency,EEPROM_ADDR_VFO_B_FREQ,MIN_DIAL_HZ,MAX_DIAL_HZ);
+  LoadSane<uint32_t>(globalSettings.cwSideToneFreq,EEPROM_ADDR_CW_SIDETONE,100UL,2000UL);
+  LoadSane<uint16_t>(globalSettings.cwDitDurationMs,EEPROM_ADDR_CW_DIT_TIME,10U,1000U);
+  if(LoadSane<uint16_t>(globalSettings.cwActiveTimeoutMs,EEPROM_ADDR_CW_DELAYTIME,10U,100U)){
     globalSettings.cwActiveTimeoutMs *= 10;//scale by 10 for legacy reasons
   }
   LoadSane(globalSettings.vfoA.mode,EEPROM_ADDR_VFO_A_MODE,VFO_MODE_LSB,VFO_MODE_USB);
@@ -113,16 +113,36 @@ void LoadSettingsFromEeprom()
   globalSettings.morseMenuOn = morse_on;
 
   for(uint8_t i = 0; i < NUM_QUICKLIST_SETTINGS; ++i){
-    LoadSane(globalSettings.quickList[i].frequency,EEPROM_ADDR_QUICKLIST_FREQ+(sizeof(uint32_t)*i),SI5351_MIN_FREQUENCY_HZ,SI5351_MAX_FREQUENCY_HZ);
+    LoadSane(globalSettings.quickList[i].frequency,EEPROM_ADDR_QUICKLIST_FREQ+(sizeof(uint32_t)*i),MIN_DIAL_HZ,MAX_DIAL_HZ);
     LoadSane(globalSettings.quickList[i].mode,EEPROM_ADDR_QUICKLIST_MODE+(sizeof(uint8_t)*i),VFO_MODE_LSB,VFO_MODE_USB);
   }
 
-  //No sanity check on these - cal your heart out
-  EEPROM.get(EEPROM_ADDR_MASTER_CAL,globalSettings.oscillatorCal);
-  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_X,globalSettings.touchSlopeX);
-  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_Y,globalSettings.touchSlopeY);
-  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_X,globalSettings.touchOffsetX);
-  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_Y,globalSettings.touchOffsetY);
+}
+
+void LoadCalibrationFromEeprom()
+{
+  LoadSane<uint32_t>(globalSettings.usbCarrierFreq, EEPROM_ADDR_USB_CAL, 11048000UL, 11060000UL);
+  int32_t correction = -1;
+  if (LoadSane(correction, EEPROM_ADDR_MASTER_CAL, int32_t(-2000000), int32_t(2000000)) &&
+      (correction != -1 || EEPROM.read(EEPROM_ADDR_USB_CAL + 3) != 0xFF)) {
+    globalSettings.oscillatorCal = correction;
+  }
+
+  int16_t sx, sy, ox, oy;
+  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_X, sx);
+  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_Y, sy);
+  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_X, ox);
+  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_Y, oy);
+  // An all-erased image must leave the defaults in place. Check the tuple
+  // together because offsets and the direction of each axis are related.
+  if (abs(int32_t(sx)) >= 20 && abs(int32_t(sx)) <= 180 &&
+      abs(int32_t(sy)) >= 20 && abs(int32_t(sy)) <= 220 &&
+      ox >= -512 && ox <= 4607 && oy >= -512 && oy <= 4607) {
+    globalSettings.touchSlopeX = sx;
+    globalSettings.touchSlopeY = sy;
+    globalSettings.touchOffsetX = ox;
+    globalSettings.touchOffsetY = oy;
+  }
 }
 
 void SaveSettingsToEeprom()
@@ -162,6 +182,9 @@ uint32_t GetActiveVfoFreq()
 
 void SetActiveVfoFreq(uint32_t frequency)
 {
+  if (frequency < MIN_DIAL_HZ || frequency > MAX_DIAL_HZ) {
+    return;
+  }
   if(VFO_A == globalSettings.activeVfo)
   {
     globalSettings.vfoA.frequency = frequency;

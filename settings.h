@@ -20,6 +20,7 @@ static const uint8_t NUM_QUICKLIST_SETTINGS = 4;
  * Loads default values for all settings
  */
 void LoadDefaultSettings();
+void LoadCalibrationFromEeprom();
 
 /*
  * Loads all persistent settings from the EEPROM
@@ -74,7 +75,7 @@ enum KeyerMode_e : uint8_t
  */
 struct SettingsRam
 {
-  uint32_t oscillatorCal;
+  int32_t oscillatorCal;
   uint32_t usbCarrierFreq;
 
   Vfo_e activeVfo;

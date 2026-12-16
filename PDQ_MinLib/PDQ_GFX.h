@@ -143,7 +143,7 @@ public:
 	static void drawBitmap(coord_t x, coord_t y, uint8_t *bitmap, coord_t w, coord_t h, color_t color, color_t bg);
 	static void drawXBitmap(coord_t x, coord_t y, const uint8_t *bitmap, coord_t w, coord_t h, color_t color);
 	static void drawChar(coord_t x, coord_t y, unsigned char c, color_t color, color_t bg, uint8_t size);
-	static void drawCharGFX(coord_t x, coord_t y, unsigned char c, color_t color, color_t bg, uint8_t size);
+	static void drawCharGFX(coord_t x, coord_t y, unsigned char c, color_t color, color_t bg, uint8_t size) __attribute__((noinline));
 	static inline void setCursor(coord_t x, coord_t y);
 	static inline void setBound(coord_t x, coord_t y);
 	static inline void setTextColor(color_t c);
@@ -910,7 +910,7 @@ void PDQ_GFX<HW>::drawCharGFX(coord_t x, coord_t y, unsigned char c, color_t col
           }
           else
           {
-            HW::fillRect(x+xo+xx*size, y+yo+yy*size, cnt2*size, size, color);
+            HW::fillRect(x+(xo+xx)*size, y+(yo+yy)*size, cnt2*size, size, color);
             // _x not used if size > 1, so not need to increment it
           }
         } else {
@@ -962,7 +962,7 @@ void PDQ_GFX<HW>::drawCharGFX(coord_t x, coord_t y, unsigned char c, color_t col
 
           if (bits & 0x80)
           {
-            HW::fillRect(x+xo+xx*size, y+yo+yy*size, size, size, color);
+            HW::fillRect(x+(xo+xx)*size, y+(yo+yy)*size, size, size, color);
           }
           bits <<= 1;
         }

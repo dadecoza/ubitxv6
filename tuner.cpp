@@ -2,24 +2,20 @@
 
 #include <Arduino.h>
 
+#include "bands.h"
 #include "nano_gui.h"
 #include "pin_definitions.h"
 #include "si5351.h"
 
 static const uint32_t THRESHOLD_USB_LSB = 10000000L;
 
-void saveVFOs()
-{
-  SaveSettingsToEeprom();
-}
-
-
 void switchVFO(Vfo_e new_vfo){
-  ritDisable();//If we are in RIT mode, we need to disable it before setting the active VFO so that the correct VFO gets it's frequency restored
-
+  if (globalSettings.ritOn) {
+    globalSettings.ritOn = false;
+    SetActiveVfoFreq(globalSettings.ritFrequency);
+  }
   globalSettings.activeVfo = new_vfo;
   setFrequency(GetActiveVfoFreq());
-  saveVFOs();
 }
 
 /**
@@ -79,6 +75,9 @@ void setFrequency(const unsigned long freq,
                   const bool transmit){
   static const unsigned long FIRST_IF = 45005000UL;
  
+  if (freq < MIN_DIAL_HZ || freq > MAX_DIAL_HZ) {
+    return;
+  }
   setTXFilters(freq);
 
   //Nominal values for the oscillators
@@ -129,25 +128,24 @@ void setFrequency(const unsigned long freq,
  */
  
 void startTx(TuningMode_e tx_mode){
+  const bool split = globalSettings.splitOn && !globalSettings.ritOn;
+  const Vfo_e other_vfo = globalSettings.activeVfo == VFO_A ? VFO_B : VFO_A;
+  const uint32_t tx_freq = globalSettings.ritOn ? globalSettings.ritFrequency
+    : !split ? GetActiveVfoFreq()
+    : other_vfo == VFO_A ? globalSettings.vfoA.frequency : globalSettings.vfoB.frequency;
+  if (globalSettings.txActive || findBandIndexFromFreq(tx_freq) < 0) {
+    return;
+  }
+
   globalSettings.tuningMode = tx_mode;
 
   if (globalSettings.ritOn){
     //save the current as the rx frequency
-    uint32_t rit_tx_freq = globalSettings.ritFrequency;
     globalSettings.ritFrequency = GetActiveVfoFreq();
-    setFrequency(rit_tx_freq,true);
+  } else if (split) {
+    globalSettings.activeVfo = other_vfo;
   }
-  else{
-    if(globalSettings.splitOn){
-      if(Vfo_e::VFO_B == globalSettings.activeVfo){
-        globalSettings.activeVfo = Vfo_e::VFO_A;
-      }
-      else{
-        globalSettings.activeVfo = Vfo_e::VFO_B;
-      }
-    }
-    setFrequency(GetActiveVfoFreq(),true);
-  }
+  setFrequency(tx_freq, true);
 
   digitalWrite(PIN_TX_RXn, 1);//turn on the tx
   globalSettings.txActive = true;
@@ -177,6 +175,28 @@ void stopTx(){
   drawTx();
 }
 
+void checkPTT(){
+  // Treat PTT as held until an idle input has been observed after reset.
+  static bool stable_pressed = true;
+  static bool last_sample = true;
+  static uint32_t changed_at;
+  const bool pressed = digitalRead(PIN_PTT) == LOW;
+  const uint32_t now = millis();
+  if (pressed != last_sample) {
+    last_sample = pressed;
+    changed_at = now;
+  }
+  if (pressed == stable_pressed || now - changed_at < 20) {
+    return;
+  }
+  stable_pressed = pressed;
+  if (pressed && !globalSettings.txActive) {
+    startTx(TUNE_SSB);
+  } else if (!pressed && globalSettings.txActive && !globalSettings.txCatActive) {
+    stopTx();
+  }
+}
+
 /**
  * ritEnable is called with a frequency parameter that determines
  * what the tx frequency will be
@@ -196,22 +216,16 @@ void ritDisable(){
   }
 }
 
-bool autoSelectSidebandChanged(const uint32_t old_frequency)
+void tuneWithAutoSideband(uint32_t frequency)
 {
-  const uint32_t new_freq = GetActiveVfoFreq();
-  //Transition from below to above the traditional threshold for USB
-  if(old_frequency < THRESHOLD_USB_LSB && new_freq >= THRESHOLD_USB_LSB){
-    SetActiveVfoMode(VfoMode_e::VFO_MODE_USB);
-    setFrequency(new_freq);//Refresh tuning to activate the new sideband mode
-    return true;
+  const uint32_t old_frequency = GetActiveVfoFreq();
+  if (frequency == old_frequency || frequency < MIN_DIAL_HZ || frequency > MAX_DIAL_HZ) {
+    return;
   }
-  
-  //Transition from above to below the traditional threshold for USB
-  if(old_frequency >= THRESHOLD_USB_LSB && new_freq < THRESHOLD_USB_LSB){
-    SetActiveVfoMode(VfoMode_e::VFO_MODE_LSB);
-    setFrequency(new_freq);//Refresh tuning to activate the new sideband mode
-    return true;
+  if (old_frequency < THRESHOLD_USB_LSB && frequency >= THRESHOLD_USB_LSB) {
+    SetActiveVfoMode(VFO_MODE_USB);
+  } else if (old_frequency >= THRESHOLD_USB_LSB && frequency < THRESHOLD_USB_LSB) {
+    SetActiveVfoMode(VFO_MODE_LSB);
   }
-
-  return false;
+  setFrequency(frequency);
 }

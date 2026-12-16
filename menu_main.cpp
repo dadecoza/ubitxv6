@@ -30,81 +30,76 @@ Menu_t* const rootMenu = &mainMenu;
 bool mainMenuSelecting = false;//Tracks if we're selecting buttons with knob, or adjusting frequency
 int16_t mainMenuSelectedItemRaw = 0;//Allow negative only for easier checks on wrap around
 
+static void refreshMainMenu(bool full)
+{
+  static uint32_t rendered_a, rendered_b;
+  static Vfo_e rendered_vfo;
+  static VfoMode_e rendered_mode;
+  static TuningMode_e rendered_tuning;
+  static bool rendered_split, rendered_rit;
+  const uint32_t old_freq = rendered_vfo == VFO_A ? rendered_a : rendered_b;
+  const bool vfo_changed = rendered_vfo != globalSettings.activeVfo;
+  const bool split_changed = rendered_split != globalSettings.splitOn;
+
+  for (uint8_t i = 0; i < 2; ++i) {
+    const Vfo_e vfo = static_cast<Vfo_e>(i);
+    uint32_t& rendered = i == 0 ? rendered_a : rendered_b;
+    const uint32_t frequency = i == 0 ? globalSettings.vfoA.frequency : globalSettings.vfoB.frequency;
+    const bool repaint = full || vfo_changed || split_changed ||
+      (vfo == globalSettings.activeVfo && rendered_rit != globalSettings.ritOn);
+    if (repaint || rendered != frequency) {
+      drawVfoDigits(vfo, frequency, rendered, repaint);
+      rendered = frequency;
+    }
+  }
+
+  const VfoMode_e mode = GetActiveVfoMode();
+  if (!full) {
+    Button button;
+    if (old_freq != GetActiveVfoFreq()) {
+      updateBandButtons(old_freq);
+    }
+    if (rendered_mode != mode) {
+      updateSidebandButtons();
+    }
+    if (split_changed) {
+      extractAndDrawButton(&button, &bSpl);
+    }
+    if (rendered_rit != globalSettings.ritOn) {
+      extractAndDrawButton(&button, &bRit);
+    }
+    if (rendered_tuning != globalSettings.tuningMode) {
+      extractAndDrawButton(&button, &bCw);
+    }
+  }
+  rendered_vfo = globalSettings.activeVfo;
+  rendered_mode = mode;
+  rendered_split = globalSettings.splitOn;
+  rendered_rit = globalSettings.ritOn;
+  rendered_tuning = globalSettings.tuningMode;
+}
+
 void drawMainMenu(void)
 {
   displayClear(COLOR_BACKGROUND);
   Button button;
   Button* bp;
-  for(uint8_t i = 0; i < MAIN_MENU_NUM_BUTTONS; ++i){
+  for(uint8_t i = 2; i < MAIN_MENU_NUM_BUTTONS; ++i){
     memcpy_P(&bp, &(mainMenuButtons[i]), sizeof(bp));
     extractAndDrawButton(&button,bp);
   }
-  drawVersion();
-  drawCallsign();
+  refreshMainMenu(true);
+  drawHeader();
 
   ltoa(GetActiveVfoFreq(),b,10);
   morseText(b);
 }
 
-void drawMainMenuIncrement()
-{
-  //State variables
-  static uint32_t last_freq = 0;
-  static Vfo_e last_vfo = Vfo_e::VFO_A;
-  static VfoMode_e last_mode = VfoMode_e::VFO_MODE_LSB;
-  static bool last_split = false;
-  static bool last_rit = false;
-  static TuningMode_e last_tuning = TuningMode_e::TUNE_SSB;
-
-  Button button;
-
-  if((last_freq != GetActiveVfoFreq())
-   ||(last_vfo != globalSettings.activeVfo)){
-    extractAndDrawButton(&button,&bVfoA);
-    extractAndDrawButton(&button,&bVfoB);
-    updateBandButtons(last_freq);
-    last_freq = GetActiveVfoFreq();
-    last_vfo = globalSettings.activeVfo;
-    
-    //We set this here so that we're always hearing what's displayed
-    setFrequency(last_freq);
-  }
-
-  if(last_mode != GetActiveVfoMode()){
-    updateSidebandButtons();
-    last_mode = GetActiveVfoMode();
-  }
-
-  if(last_split != globalSettings.splitOn){
-    extractAndDrawButton(&button,&bVfoA);
-    extractAndDrawButton(&button,&bVfoB);
-    extractAndDrawButton(&button,&bSpl);
-    last_split = globalSettings.splitOn;
-  }
-
-  if(last_rit != globalSettings.ritOn){
-    extractAndDrawButton(&button,&bRit);
-    last_rit = globalSettings.ritOn;
-  }
-
-  if(last_tuning != globalSettings.tuningMode){
-    extractAndDrawButton(&button,&bCw);
-    last_tuning = globalSettings.tuningMode;
-  }
-}
-
 void mainMenuTune(int16_t knob)
 {
-  if(0 == knob){
-    //Nothing to do - we're already set!
-    return;
+  if (knob) {
+    tuneWithAutoSideband(GetActiveVfoFreq() + 50L * knob);
   }
-
-  const uint32_t current_freq = GetActiveVfoFreq();
-  const uint32_t new_freq = current_freq + (50 * knob);
-  
-  SetActiveVfoFreq(new_freq);
-  autoSelectSidebandChanged(current_freq);
 }
 
 MenuReturn_e runMainMenu(const ButtonPress_e tuner_button,
@@ -186,7 +181,7 @@ MenuReturn_e runMainMenu(const ButtonPress_e tuner_button,
     }
   }
 
-  drawMainMenuIncrement();
+  refreshMainMenu(false);
 
   return MenuReturn_e::StillActive;//main menu always returns StillActive
 }

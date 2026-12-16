@@ -5,6 +5,7 @@
 #include "button.h"
 #include "color_theme.h"
 #include "morse.h"
+#include "menu_main.h"
 #include "nano_gui.h"
 #include "utils.h"
 
@@ -31,11 +32,19 @@ bool findPressedButton(const Button* const* buttons,
 void movePuck(const Button *const b_old,
               const Button *const b_new)
 {
-  if(nullptr != b_old){
-    displayRect(b_old->x,b_old->y,b_old->w,b_old->h,COLOR_INACTIVE_BORDER);
+  const bool main = rootMenu->active_submenu == nullptr;
+  if (b_old) {
+    if (main) {
+      displayRect(b_old->x - 1, b_old->y - 1, b_old->w + 2, b_old->h + 2, COLOR_BACKGROUND);
+    } else {
+      const bool active = b_old->status() == ButtonStatus_e::Active;
+      displayRect(b_old->x, b_old->y, b_old->w, b_old->h,
+                  active ? COLOR_ACTIVE_BACKGROUND : COLOR_INACTIVE_BACKGROUND);
+    }
   }
-  if(nullptr != b_new){
-    displayRect(b_new->x,b_new->y,b_new->w,b_new->h,COLOR_ACTIVE_BORDER);
+  if (b_new) {
+    displayRect(b_new->x - main, b_new->y - main, b_new->w + 2 * main, b_new->h + 2 * main,
+                COLOR_ACTIVE_BORDER);
   }
 }
 
