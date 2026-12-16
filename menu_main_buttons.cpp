@@ -480,19 +480,18 @@ void osRit(){
   extractAndDrawButton(&button,&bRit);
 }
 
-void osSidebandMode(VfoMode_e mode){
-  SetActiveVfoMode(mode);
-  setFrequency(GetActiveVfoFreq());
-  SaveSettingsToEeprom();
-
+void updateSidebandButtons()
+{
   Button button;
   extractAndDrawButton(&button,&bUsb);
   extractAndDrawButton(&button,&bLsb);
 }
 
-void updateSidebandButtons()
-{
-  osSidebandMode(GetActiveVfoMode());
+void osSidebandMode(VfoMode_e mode){
+  SetActiveVfoMode(mode);
+  setFrequency(GetActiveVfoFreq());
+  SaveSettingsToEeprom();
+  updateSidebandButtons();
 }
 
 ButtonStatus_e bsUsb(){

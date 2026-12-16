@@ -67,7 +67,7 @@ void LoadDefaultSettings()
   globalSettings.vfoB.mode = VFO_MODE_USB;
 
   for(uint8_t i = 0; i < NUM_QUICKLIST_SETTINGS; ++i){
-    globalSettings.quickList[i].frequency = (i ? i : 1)*1000000UL;
+    globalSettings.quickList[i].frequency = i*1000000UL;
     globalSettings.quickList[i].mode = VfoMode_e::VFO_MODE_LSB;
   }
 
