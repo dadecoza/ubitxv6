@@ -2,6 +2,7 @@
 #include "nano_gui.h"
 #include "scratch_space.h"
 #include "settings.h"
+#include "si5351.h"
 #include "tuner.h"
 
 /**
@@ -126,75 +127,27 @@ enum Ft817Eeprom_e : uint16_t {
 //for broken protocol
 static const uint16_t CAT_RECEIVE_TIMEOUT_MS = 500;
 
-uint8_t setHighNibble(uint8_t b, uint8_t v) {
-  // Clear the high nibble
-  b &= 0x0f;
-  // Set the high nibble
-  return b | ((v & 0x0f) << 4);
-}
-
-uint8_t setLowNibble(uint8_t b, uint8_t v) {
-  // Clear the low nibble
-  b &= 0xf0;
-  // Set the low nibble
-  return b | (v & 0x0f);
-}
-
-uint8_t getHighNibble(uint8_t b) {
-  return (b >> 4) & 0x0f;
-}
-
-uint8_t getLowNibble(uint8_t b) {
-  return b & 0x0f;
-}
-
-// Takes a number and produces the requested number of decimal digits, staring
-// from the least significant digit.
-//
-void getDecimalDigits(unsigned long number, uint8_t* result,int digits) {
-  for (int i = 0; i < digits; i++) {
-    // "Mask off" (in a decimal sense) the LSD and return it
-    result[i] = number % 10;
-    // "Shift right" (in a decimal sense)
-    number /= 10;
+void writeFreq(uint32_t frequency, uint8_t* response) {
+  uint32_t digits = frequency / 10;
+  for (uint8_t i = 4; i != 0; --i) {
+    const uint8_t low = digits % 10;
+    digits /= 10;
+    response[i - 1] = ((digits % 10) << 4) | low;
+    digits /= 10;
   }
 }
 
-// Takes a frequency and writes it into the CAT command buffer in BCD form.
-//
-void writeFreq(unsigned long freq, uint8_t* cmd) {
-  // Convert the frequency to a set of decimal digits. We are taking 9 digits
-  // so that we can get up to 999 MHz. But the protocol doesn't care about the
-  // LSD (1's place), so we ignore that digit.
-  uint8_t digits[9];
-  getDecimalDigits(freq,digits,9);
-  // Start from the LSB and get each nibble
-  cmd[P4] = setLowNibble(cmd[P4],digits[1]);
-  cmd[P4] = setHighNibble(cmd[P4],digits[2]);
-  cmd[P3] = setLowNibble(cmd[P3],digits[3]);
-  cmd[P3] = setHighNibble(cmd[P3],digits[4]);
-  cmd[P2] = setLowNibble(cmd[P2],digits[5]);
-  cmd[P2] = setHighNibble(cmd[P2],digits[6]);
-  cmd[P1] = setLowNibble(cmd[P1],digits[7]);
-  cmd[P1] = setHighNibble(cmd[P1],digits[8]);
-}
-
-// This function takes a frquency that is encoded using 4 uint8_ts of BCD
-// representation and turns it into an long measured in Hz.
-//
-// [12][34][56][78] = 123.45678? Mhz
-//
-uint32_t readFreq(uint8_t* cmd) {
-    // Pull off each of the digits
-    unsigned long ret = 0;
-    for(uint8_t i = 0; i < 4; ++i){
-      const uint8_t d1 = getHighNibble(cmd[i]);
-      const uint8_t d0 = getLowNibble(cmd[i]);
-      ret *= 100;
-      ret += 10*d1 + d0;
+uint32_t readFreq(const uint8_t* cmd) {
+  uint32_t frequency = 0;
+  for (uint8_t i = 0; i < 4; ++i) {
+    const uint8_t high = cmd[i] >> 4;
+    const uint8_t low = cmd[i] & 0x0F;
+    if (high > 9 || low > 9) {
+      return 0;
     }
-
-    return ret*10;
+    frequency = frequency * 100 + high * 10 + low;
+  }
+  return frequency * 10;
 }
 
 void catGetEeprom(const uint16_t read_address, uint8_t* response)
@@ -280,17 +233,24 @@ void processCatCommand(uint8_t* cmd) {
     case Ft817Command_e::SetFrequency:
     {
       uint32_t f = readFreq(cmd);
+      if (globalSettings.txActive || f < SI5351_MIN_FREQUENCY_HZ ||
+          f > SI5351_MAX_FREQUENCY_HZ - 45007000UL) {
+        response[0] = 0xFF;
+        break;
+      }
       setFrequency(f);
       break;
     }
 
     case Ft817Command_e::SplitOn:
+      if (globalSettings.txActive) { response[0] = 0xFF; break; }
       if(globalSettings.splitOn){
         response[0] = RACK;
       }
       globalSettings.splitOn =  true;
       break;
     case Ft817Command_e::SplitOff:
+      if (globalSettings.txActive) { response[0] = 0xFF; break; }
       if(!globalSettings.splitOn){
         response[0] = RACK;
       }
@@ -311,6 +271,10 @@ void processCatCommand(uint8_t* cmd) {
       break;
 
     case Ft817Command_e::OperatingMode:
+      if (globalSettings.txActive || cmd[P1] > OperatingMode_e::CWR) {
+        response[0] = 0xFF;
+        break;
+      }
       if(OperatingMode_e::LSB == cmd[P1] || OperatingMode_e::CWR == cmd[P1]){
         SetActiveVfoMode(VfoMode_e::VFO_MODE_LSB);
       }
@@ -322,6 +286,10 @@ void processCatCommand(uint8_t* cmd) {
       break;
 
     case Ft817Command_e::PttOn:
+      if (cmd[P1] | cmd[P2] | cmd[P3] | cmd[P4]) {
+        response[0] = 0xFF;
+        break;
+      }
       if (!globalSettings.txActive) {
         globalSettings.txCatActive = true;
         startTx(globalSettings.tuningMode);
@@ -332,7 +300,7 @@ void processCatCommand(uint8_t* cmd) {
       break;
 
     case Ft817Command_e::PttOff:
-      if (globalSettings.txActive) {
+      if (globalSettings.txCatActive) {
         stopTx();
       }
       else{
@@ -342,12 +310,15 @@ void processCatCommand(uint8_t* cmd) {
       break;
 
     case Ft817Command_e::VfoToggle:
+      if (globalSettings.txActive) { response[0] = 0xFF; break; }
+      ritDisable();
       if (Vfo_e::VFO_A == globalSettings.activeVfo){
         globalSettings.activeVfo = Vfo_e::VFO_B;
       }
       else{
         globalSettings.activeVfo = Vfo_e::VFO_A;
       }
+      setFrequency(GetActiveVfoFreq());
       break;
 
     case Ft817Command_e::ReadEeprom:
@@ -391,30 +362,20 @@ void processCatCommand(uint8_t* cmd) {
 void checkCAT(){
   static uint8_t rx_buffer[FT817_MESSAGE_SIZE];
   static uint8_t current_index = 0;
-  static uint32_t timeout = 0;
+  static uint32_t last_byte_at;
+  const uint32_t now = millis();
 
-  //Check Serial Port Buffer
-  if (Serial.available() == 0) {      //Set Buffer Clear status
-    if(timeout < millis()){
-      current_index = 0;
-      timeout = 0;
-    }
+  if (current_index && now - last_byte_at >= CAT_RECEIVE_TIMEOUT_MS) {
+    current_index = 0;
+  }
+  const int received = Serial.read();
+  if (received < 0) {
     return;
   }
-  else{
-    if(0 == current_index){
-      timeout = millis() + CAT_RECEIVE_TIMEOUT_MS;
-    }
-    rx_buffer[current_index] = Serial.read();
-    ++current_index;
-    if(current_index < FT817_MESSAGE_SIZE){
-      return;
-    }
+  last_byte_at = now;
+  rx_buffer[current_index++] = received;
+  if (current_index == FT817_MESSAGE_SIZE) {
+    processCatCommand(rx_buffer);
+    current_index = 0;
   }
-
-  processCatCommand(rx_buffer);
-  current_index = 0;
-  timeout = 0;
 }
-
-
