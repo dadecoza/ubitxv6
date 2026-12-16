@@ -145,15 +145,21 @@ void setupTouch(){
   constexpr int32_t diff_x_target = CROSS_CORNER_POINTS[1].x - CROSS_CORNER_POINTS[0].x;
 
   //Average the measured differences
-  globalSettings.touchSlopeX = SCALE_SENSITIVITY_MULTIPLIER*(diff_x_top + diff_x_bottom) / (2*diff_x_target);
+  const int16_t slope_x = SCALE_SENSITIVITY_MULTIPLIER*(diff_x_top + diff_x_bottom) / (2*diff_x_target);
 
   const int16_t diff_y_left = cal_points[2].y - cal_points[0].y;
   const int16_t diff_y_right = cal_points[3].y - cal_points[1].y;
   constexpr int32_t diff_y_target = CROSS_CORNER_POINTS[2].y - CROSS_CORNER_POINTS[0].y;
 
   //Average the measured differences
-  globalSettings.touchSlopeY = SCALE_SENSITIVITY_MULTIPLIER*(diff_y_left + diff_y_right) / (2*diff_y_target);
+  const int16_t slope_y = SCALE_SENSITIVITY_MULTIPLIER*(diff_y_left + diff_y_right) / (2*diff_y_target);
 
+  if (abs(slope_x) < 20 || abs(slope_x) > 180 ||
+      abs(slope_y) < 20 || abs(slope_y) > 220) {
+    return;
+  }
+  globalSettings.touchSlopeX = slope_x;
+  globalSettings.touchSlopeY = slope_y;
   globalSettings.touchOffsetX = cal_points[0].x - ((CROSS_CORNER_OFFSET * globalSettings.touchSlopeX)/SCALE_SENSITIVITY_MULTIPLIER);
   globalSettings.touchOffsetY = cal_points[0].y - ((CROSS_CORNER_OFFSET * globalSettings.touchSlopeY)/SCALE_SENSITIVITY_MULTIPLIER);
 

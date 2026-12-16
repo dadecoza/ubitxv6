@@ -181,7 +181,7 @@ void loop(){
   }
     
   ButtonPress_e tuner_button = CheckTunerButton();
-  Point touch_point;
+  Point touch_point{};
   ButtonPress_e touch_button = checkTouch(&touch_point);
   int16_t knob = enc_read();
   runActiveMenu(tuner_button,touch_button,touch_point,knob);

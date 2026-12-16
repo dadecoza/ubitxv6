@@ -131,9 +131,18 @@ bool readTouch(Point *const touch_point_out){
   return false;
 }
 
-void scaleTouch(Point *const touch_point_in_out){
-  touch_point_in_out->x = ((long)(touch_point_in_out->x - globalSettings.touchOffsetX) * 10L)/ (long)globalSettings.touchSlopeX;
-  touch_point_in_out->y = ((long)(touch_point_in_out->y - globalSettings.touchOffsetY) * 10L)/ (long)globalSettings.touchSlopeY;
-
-  //Serial.print(p->x); Serial.print(",");Serial.println(p->y);
+bool scaleTouch(Point *const point){
+  if (!globalSettings.touchSlopeX || !globalSettings.touchSlopeY) {
+    return false;
+  }
+  const int32_t x = ((int32_t(point->x) - globalSettings.touchOffsetX) * 10) /
+                    globalSettings.touchSlopeX;
+  const int32_t y = ((int32_t(point->y) - globalSettings.touchOffsetY) * 10) /
+                    globalSettings.touchSlopeY;
+  if (x < 0 || x >= 320 || y < 0 || y >= 240) {
+    return false;
+  }
+  point->x = x;
+  point->y = y;
+  return true;
 }
