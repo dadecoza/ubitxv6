@@ -99,9 +99,9 @@ void LoadSettingsFromEeprom()
   LoadCalibrationFromEeprom();
   LoadSane(globalSettings.vfoA.frequency,EEPROM_ADDR_VFO_A_FREQ,MIN_DIAL_HZ,MAX_DIAL_HZ);
   LoadSane(globalSettings.vfoB.frequency,EEPROM_ADDR_VFO_B_FREQ,MIN_DIAL_HZ,MAX_DIAL_HZ);
-  LoadSane(globalSettings.cwSideToneFreq,EEPROM_ADDR_CW_SIDETONE,100UL,2000UL);
-  LoadSane(globalSettings.cwDitDurationMs,EEPROM_ADDR_CW_DIT_TIME,10U,1000U);
-  if(LoadSane(globalSettings.cwActiveTimeoutMs,EEPROM_ADDR_CW_DELAYTIME,10U,100U)){
+  LoadSane<uint32_t>(globalSettings.cwSideToneFreq,EEPROM_ADDR_CW_SIDETONE,100UL,2000UL);
+  LoadSane<uint16_t>(globalSettings.cwDitDurationMs,EEPROM_ADDR_CW_DIT_TIME,10U,1000U);
+  if(LoadSane<uint16_t>(globalSettings.cwActiveTimeoutMs,EEPROM_ADDR_CW_DELAYTIME,10U,100U)){
     globalSettings.cwActiveTimeoutMs *= 10;//scale by 10 for legacy reasons
   }
   LoadSane(globalSettings.vfoA.mode,EEPROM_ADDR_VFO_A_MODE,VFO_MODE_LSB,VFO_MODE_USB);
@@ -121,7 +121,7 @@ void LoadSettingsFromEeprom()
 
 void LoadCalibrationFromEeprom()
 {
-  LoadSane(globalSettings.usbCarrierFreq, EEPROM_ADDR_USB_CAL, 11048000UL, 11060000UL);
+  LoadSane<uint32_t>(globalSettings.usbCarrierFreq, EEPROM_ADDR_USB_CAL, 11048000UL, 11060000UL);
   int32_t correction = -1;
   if (LoadSane(correction, EEPROM_ADDR_MASTER_CAL, int32_t(-2000000), int32_t(2000000)) &&
       (correction != -1 || EEPROM.read(EEPROM_ADDR_USB_CAL + 3) != 0xFF)) {
