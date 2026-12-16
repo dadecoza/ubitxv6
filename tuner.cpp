@@ -9,18 +9,13 @@
 
 static const uint32_t THRESHOLD_USB_LSB = 10000000L;
 
-void saveVFOs()
-{
-  SaveSettingsToEeprom();
-}
-
-
 void switchVFO(Vfo_e new_vfo){
-  ritDisable();//If we are in RIT mode, we need to disable it before setting the active VFO so that the correct VFO gets it's frequency restored
-
+  if (globalSettings.ritOn) {
+    globalSettings.ritOn = false;
+    SetActiveVfoFreq(globalSettings.ritFrequency);
+  }
   globalSettings.activeVfo = new_vfo;
   setFrequency(GetActiveVfoFreq());
-  saveVFOs();
 }
 
 /**
@@ -221,22 +216,16 @@ void ritDisable(){
   }
 }
 
-bool autoSelectSidebandChanged(const uint32_t old_frequency)
+void tuneWithAutoSideband(uint32_t frequency)
 {
-  const uint32_t new_freq = GetActiveVfoFreq();
-  //Transition from below to above the traditional threshold for USB
-  if(old_frequency < THRESHOLD_USB_LSB && new_freq >= THRESHOLD_USB_LSB){
-    SetActiveVfoMode(VfoMode_e::VFO_MODE_USB);
-    setFrequency(new_freq);//Refresh tuning to activate the new sideband mode
-    return true;
+  const uint32_t old_frequency = GetActiveVfoFreq();
+  if (frequency == old_frequency || frequency < MIN_DIAL_HZ || frequency > MAX_DIAL_HZ) {
+    return;
   }
-  
-  //Transition from above to below the traditional threshold for USB
-  if(old_frequency >= THRESHOLD_USB_LSB && new_freq < THRESHOLD_USB_LSB){
-    SetActiveVfoMode(VfoMode_e::VFO_MODE_LSB);
-    setFrequency(new_freq);//Refresh tuning to activate the new sideband mode
-    return true;
+  if (old_frequency < THRESHOLD_USB_LSB && frequency >= THRESHOLD_USB_LSB) {
+    SetActiveVfoMode(VFO_MODE_USB);
+  } else if (old_frequency >= THRESHOLD_USB_LSB && frequency < THRESHOLD_USB_LSB) {
+    SetActiveVfoMode(VFO_MODE_LSB);
   }
-
-  return false;
+  setFrequency(frequency);
 }

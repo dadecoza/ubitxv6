@@ -321,14 +321,7 @@ void processCatCommand(uint8_t* cmd) {
 
     case Ft817Command_e::VfoToggle:
       if (globalSettings.txActive) { response[0] = 0xFF; break; }
-      ritDisable();
-      if (Vfo_e::VFO_A == globalSettings.activeVfo){
-        globalSettings.activeVfo = Vfo_e::VFO_B;
-      }
-      else{
-        globalSettings.activeVfo = Vfo_e::VFO_A;
-      }
-      setFrequency(GetActiveVfoFreq());
+      switchVFO(globalSettings.activeVfo == VFO_A ? VFO_B : VFO_A);
       break;
 
     case Ft817Command_e::ReadEeprom:

@@ -76,7 +76,6 @@ void drawCallsign()
   displayText(b,LAYOUT_CW_TEXT_X,LAYOUT_CW_TEXT_Y,LAYOUT_CW_TEXT_WIDTH,LAYOUT_CW_TEXT_HEIGHT,COLOR_VERSION_TEXT,COLOR_BACKGROUND,COLOR_BACKGROUND);
 }
 
-void toVfoA(char* text_out, const uint16_t max_text_size);
 ButtonStatus_e bsVfoA();
 void osVfoA();
 constexpr Button bVfoA PROGMEM = {
@@ -85,13 +84,12 @@ constexpr Button bVfoA PROGMEM = {
   LAYOUT_VFO_LABEL_WIDTH,
   LAYOUT_VFO_LABEL_HEIGHT,
   nullptr,
-  toVfoA,
+  nullptr,
   bsVfoA,
   osVfoA,
   'A'
 };
 
-void toVfoB(char* text_out, const uint16_t max_text_size);
 ButtonStatus_e bsVfoB();
 void osVfoB();
 constexpr Button bVfoB PROGMEM = {
@@ -100,7 +98,7 @@ constexpr Button bVfoB PROGMEM = {
   LAYOUT_VFO_LABEL_WIDTH,
   LAYOUT_VFO_LABEL_HEIGHT,
   nullptr,
-  toVfoB,
+  nullptr,
   bsVfoB,
   osVfoB,
   'B'
@@ -356,49 +354,43 @@ void updateBandButtons(const uint32_t old_freq)
   }
 }
 
-void toVfo(char* text_out, const uint16_t max_text_size, const Vfo_e vfo)
+void drawVfoDigits(Vfo_e vfo, uint32_t frequency, uint32_t previous, bool full, bool repaint)
 {
-  if(max_text_size < 2){
-    return;//Can't do much with that space
+  const bool active = vfo == globalSettings.activeVfo;
+  const uint8_t left = vfo == VFO_A ? 0 : LAYOUT_VFO_LABEL_PITCH_X;
+  const uint16_t fg = active ? COLOR_ACTIVE_TEXT : COLOR_INACTIVE_TEXT;
+  const uint16_t bg = active ? COLOR_ACTIVE_BACKGROUND : COLOR_INACTIVE_BACKGROUND;
+  const uint8_t baseline = 34;
+  if (repaint) {
+    displayFillrect(left + 1, 11, 157, 34, bg);
+    const char label = globalSettings.splitOn ? (active ? 'R' : 'T') : (vfo == VFO_A ? 'A' : 'B');
+    displayChar(left + 24, baseline, label, fg, bg);
+    displayChar(left + 37, baseline, ':', fg, bg);
   }
-  if(max_text_size < (3+10+1)){
-    //Give an indicator that's debuggable
-    text_out[0] = 'X';
-    text_out[1] = '\0';
-    return;
+  if (full) {
+    displayRect(left, LAYOUT_VFO_LABEL_Y, LAYOUT_VFO_LABEL_WIDTH,
+                LAYOUT_VFO_LABEL_HEIGHT, COLOR_INACTIVE_BORDER);
   }
 
-  //Normal operation
-  if (globalSettings.splitOn){
-    if(vfo == globalSettings.activeVfo){
-      text_out[0] = 'R';
-    }
-    else{
-      text_out[0] = 'T';
-    }
+  char next[11], old[11];
+  formatFreq(frequency, next, sizeof(next), 10);
+  if (!repaint) {
+    formatFreq(previous, old, sizeof(old), 10);
   }
-  else{
-    if(VFO_A == vfo){
-      text_out[0] = 'A';
+
+  // Font digits and padded digits advance 10 px, the two separators 4 px.
+  uint8_t x = 47;
+  for (uint8_t i = 0; i < 10; ++i) {
+    const uint8_t width = i == 2 || i == 6 ? 4 : 10;
+    if (repaint || next[i] != old[i]) {
+      if (!repaint) {
+        displayFillrect(left + x, baseline - 12, width, 13, bg);
+      }
+      if (uint8_t(next[i]) < 0x7F) {
+        displayChar(left + x, baseline, next[i], fg, bg);
+      }
     }
-    else if(VFO_B == vfo){
-      text_out[0] = 'B';
-    }
-    else{
-      text_out[0] = '?';
-    }
-  }
-  text_out[1] = ':';
-  text_out[2] = ' ';
-  if(VFO_A == vfo){
-    formatFreq(globalSettings.vfoA.frequency, text_out+3, max_text_size-3, 10);
-  }
-  else if(VFO_B == vfo){
-    formatFreq(globalSettings.vfoB.frequency, text_out+3, max_text_size-3, 10);
-  }
-  else{
-    text_out[3] = '?';
-    text_out[4] = '\0';
+    x += width;
   }
 }
 
@@ -407,28 +399,12 @@ ButtonStatus_e bsVfo(const Vfo_e vfo){
 }
 
 void osVfo(const Vfo_e vfo){
-  const uint32_t old_freq = GetActiveVfoFreq();
-
-  if(globalSettings.ritOn){
-    osRit();//Turn off RIT
-  }
-
-  globalSettings.activeVfo = vfo;
+  switchVFO(vfo);
   SaveSettingsToEeprom();
-
   ltoa(GetActiveVfoFreq(),b,10);
   morseText(b);
-
-  Button button;
-  extractAndDrawButton(&button,&bVfoA);
-  extractAndDrawButton(&button,&bVfoB);
-  updateBandButtons(old_freq);
-  updateSidebandButtons();
 }
 
-void toVfoA(char* text_out, const uint16_t max_text_size){
-  toVfo(text_out,max_text_size,Vfo_e::VFO_A);
-}
 ButtonStatus_e bsVfoA(){
   return bsVfo(Vfo_e::VFO_A);
 }
@@ -436,9 +412,6 @@ void osVfoA(){
   osVfo(Vfo_e::VFO_A);
 }
 
-void toVfoB(char* text_out, const uint16_t max_text_size){
-  toVfo(text_out,max_text_size,Vfo_e::VFO_B);
-}
 ButtonStatus_e bsVfoB(){
   return bsVfo(Vfo_e::VFO_B);
 }
@@ -450,34 +423,23 @@ ButtonStatus_e bsRit(){
   return globalSettings.ritOn ? ButtonStatus_e::Active : ButtonStatus_e::Inactive;
 }
 void osRit(){
-  Button button;
-  if(!globalSettings.ritOn){
-    globalSettings.ritOn = true;
-    globalSettings.ritFrequency = GetActiveVfoFreq();
-
-    strncpy_P(b,(const char*)F("TX: "),sizeof(b));
-    formatFreq(globalSettings.ritFrequency, b + strlen(b), sizeof(b)-strlen(b));
-    if (VFO_A == globalSettings.activeVfo){
-      displayText(b, LAYOUT_VFO_LABEL_X + 0*LAYOUT_VFO_LABEL_PITCH_X, LAYOUT_MODE_TEXT_Y, LAYOUT_VFO_LABEL_WIDTH, LAYOUT_MODE_TEXT_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND, TextJustification_e::Left);
-    }
-    else{
-      displayText(b, LAYOUT_VFO_LABEL_X + 1*LAYOUT_VFO_LABEL_PITCH_X, LAYOUT_MODE_TEXT_Y, LAYOUT_VFO_LABEL_WIDTH, LAYOUT_MODE_TEXT_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND, TextJustification_e::Left);
-    }
+  if (globalSettings.ritOn) {
+    ritDisable();
+  } else {
+    ritEnable(GetActiveVfoFreq());
   }
-  else{
-    globalSettings.ritOn = false;
-    setFrequency(globalSettings.ritFrequency);
+}
 
-    displayFillrect(LAYOUT_MODE_TEXT_X,LAYOUT_MODE_TEXT_Y,LAYOUT_MODE_TEXT_WIDTH,LAYOUT_MODE_TEXT_HEIGHT, COLOR_BACKGROUND);
-    if(Vfo_e::VFO_A == globalSettings.activeVfo){
-      extractAndDrawButton(&button,&bVfoA);
-    }
-    else{
-      extractAndDrawButton(&button,&bVfoB);
-    }
+void drawRitFrequency(){
+  if (globalSettings.ritOn) {
+    strncpy_P(b, PSTR("TX: "), sizeof(b));
+    formatFreq(globalSettings.ritFrequency, b + 4, sizeof(b) - 4);
+    const uint8_t left = globalSettings.activeVfo == VFO_A ? 0 : LAYOUT_VFO_LABEL_PITCH_X;
+    displayText(b, left, LAYOUT_MODE_TEXT_Y, LAYOUT_VFO_LABEL_WIDTH, LAYOUT_MODE_TEXT_HEIGHT,
+                COLOR_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND, TextJustification_e::Left);
+  } else {
+    displayFillrect(0, LAYOUT_MODE_TEXT_Y, 320, LAYOUT_MODE_TEXT_HEIGHT, COLOR_BACKGROUND);
   }
-  
-  extractAndDrawButton(&button,&bRit);
 }
 
 void updateSidebandButtons()
@@ -491,7 +453,6 @@ void osSidebandMode(VfoMode_e mode){
   SetActiveVfoMode(mode);
   setFrequency(GetActiveVfoFreq());
   SaveSettingsToEeprom();
-  updateSidebandButtons();
 }
 
 ButtonStatus_e bsUsb(){
@@ -524,8 +485,6 @@ void osCw(){
 
   setFrequency(GetActiveVfoFreq());
 
-  Button button;
-  extractAndDrawButton(&button,&bCw);
 }
 
 ButtonStatus_e bsSpl(){
@@ -534,11 +493,6 @@ ButtonStatus_e bsSpl(){
 
 void osSpl(){
   globalSettings.splitOn = !globalSettings.splitOn;
-
-  Button button;
-  extractAndDrawButton(&button,&bSpl);
-  extractAndDrawButton(&button,&bVfoA);
-  extractAndDrawButton(&button,&bVfoB);
 }
 
 ButtonStatus_e bsBand(const uint8_t band){
@@ -546,21 +500,7 @@ ButtonStatus_e bsBand(const uint8_t band){
 }
 
 void osBand(const uint8_t band){
-  const uint32_t old_freq = GetActiveVfoFreq();
-  SetActiveVfoFreq(getFreqInBand(old_freq,band));
-  if(autoSelectSidebandChanged(old_freq)){
-    updateSidebandButtons();
-  }
-
-  Button button;
-  if(Vfo_e::VFO_A == globalSettings.activeVfo){
-    extractAndDrawButton(&button,&bVfoA);
-  }
-  else if(Vfo_e::VFO_B == globalSettings.activeVfo){
-    extractAndDrawButton(&button,&bVfoB);
-  }
-
-  updateBandButtons(old_freq);
+  tuneWithAutoSideband(getFreqInBand(GetActiveVfoFreq(), band));
 }
 
 ButtonStatus_e bs80(){
