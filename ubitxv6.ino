@@ -144,7 +144,6 @@ void setup()
 
   //Run initial calibration routine if button is pressed during power up
   if(ButtonPress_e::NotPressed != CheckTunerButton()){
-    LoadDefaultSettings();
     setupTouch();
     SetActiveVfoMode(VfoMode_e::VFO_MODE_USB);
     setFrequency(10000000L);

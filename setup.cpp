@@ -479,12 +479,13 @@ void ssResetAllFinalize(const long int final_value)
 {
   if(final_value){
     LoadDefaultSettings();
+    LoadCalibrationFromEeprom();
     SaveSettingsToEeprom();
     setup();
   }
 }
 const char SS_RESET_ALL_T [] PROGMEM = "Reset All";
-const char SS_RESET_ALL_A [] PROGMEM = "Resets all calibrations and\nsettings to their default\nvalues";
+const char SS_RESET_ALL_A [] PROGMEM = "Resets settings to defaults.\nKeeps calibration.";
 const SettingScreen_t ssResetAll PROGMEM = {
   SS_RESET_ALL_T,
   SS_RESET_ALL_A,

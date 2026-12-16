@@ -96,7 +96,7 @@ void LoadDefaultSettings()
 
 void LoadSettingsFromEeprom()
 {
-  LoadSane(globalSettings.usbCarrierFreq,EEPROM_ADDR_USB_CAL,11048000UL,11060000UL);
+  LoadCalibrationFromEeprom();
   LoadSane(globalSettings.vfoA.frequency,EEPROM_ADDR_VFO_A_FREQ,SI5351_MIN_FREQUENCY_HZ,SI5351_MAX_FREQUENCY_HZ);
   LoadSane(globalSettings.vfoB.frequency,EEPROM_ADDR_VFO_B_FREQ,SI5351_MIN_FREQUENCY_HZ,SI5351_MAX_FREQUENCY_HZ);
   LoadSane(globalSettings.cwSideToneFreq,EEPROM_ADDR_CW_SIDETONE,100UL,2000UL);
@@ -117,12 +117,32 @@ void LoadSettingsFromEeprom()
     LoadSane(globalSettings.quickList[i].mode,EEPROM_ADDR_QUICKLIST_MODE+(sizeof(uint8_t)*i),VFO_MODE_LSB,VFO_MODE_USB);
   }
 
-  //No sanity check on these - cal your heart out
-  EEPROM.get(EEPROM_ADDR_MASTER_CAL,globalSettings.oscillatorCal);
-  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_X,globalSettings.touchSlopeX);
-  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_Y,globalSettings.touchSlopeY);
-  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_X,globalSettings.touchOffsetX);
-  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_Y,globalSettings.touchOffsetY);
+}
+
+void LoadCalibrationFromEeprom()
+{
+  LoadSane(globalSettings.usbCarrierFreq, EEPROM_ADDR_USB_CAL, 11048000UL, 11060000UL);
+  int32_t correction = -1;
+  if (LoadSane(correction, EEPROM_ADDR_MASTER_CAL, int32_t(-2000000), int32_t(2000000)) &&
+      (correction != -1 || EEPROM.read(EEPROM_ADDR_USB_CAL + 3) != 0xFF)) {
+    globalSettings.oscillatorCal = correction;
+  }
+
+  int16_t sx, sy, ox, oy;
+  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_X, sx);
+  EEPROM.get(EEPROM_ADDR_TOUCH_SLOPE_Y, sy);
+  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_X, ox);
+  EEPROM.get(EEPROM_ADDR_TOUCH_OFFSET_Y, oy);
+  // An all-erased image must leave the defaults in place. Check the tuple
+  // together because offsets and the direction of each axis are related.
+  if (abs(int32_t(sx)) >= 20 && abs(int32_t(sx)) <= 180 &&
+      abs(int32_t(sy)) >= 20 && abs(int32_t(sy)) <= 220 &&
+      ox >= -512 && ox <= 4607 && oy >= -512 && oy <= 4607) {
+    globalSettings.touchSlopeX = sx;
+    globalSettings.touchSlopeY = sy;
+    globalSettings.touchOffsetX = ox;
+    globalSettings.touchOffsetY = oy;
+  }
 }
 
 void SaveSettingsToEeprom()
