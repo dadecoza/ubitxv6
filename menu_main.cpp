@@ -101,7 +101,7 @@ void mainMenuTune(int16_t knob)
   }
 
   const uint32_t current_freq = GetActiveVfoFreq();
-  const uint32_t new_freq = current_freq + (50 * knob);
+  const uint32_t new_freq = current_freq + (50L * knob);
   
   SetActiveVfoFreq(new_freq);
   autoSelectSidebandChanged(current_freq);

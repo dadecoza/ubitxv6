@@ -77,12 +77,16 @@ void checkPTT(){
     return;
   }
     
-  if(digitalRead(PIN_PTT) == 0 && !globalSettings.txActive){
+  static bool was_pressed = true; // An already-held PTT must be released after reset.
+  const bool pressed = digitalRead(PIN_PTT) == LOW;
+  const bool new_press = pressed && !was_pressed;
+  was_pressed = pressed;
+  if (new_press && !globalSettings.txActive){
     startTx(TuningMode_e::TUNE_SSB);
     delay(50); //debounce the PTT
   }
 	
-  if (digitalRead(PIN_PTT) == 1 && globalSettings.txActive)
+  if (!pressed && globalSettings.txActive && !globalSettings.txCatActive)
     stopTx();
 }
 
@@ -116,8 +120,8 @@ void initPorts(){
   pinMode(PIN_CW_TONE, OUTPUT);
   digitalWrite(PIN_CW_TONE, 0);
   
-  pinMode(PIN_TX_RXn,OUTPUT);
-  digitalWrite(PIN_TX_RXn, 0);
+  digitalWrite(PIN_TX_RXn, LOW);
+  pinMode(PIN_TX_RXn, OUTPUT);
 
   pinMode(PIN_TX_LPF_A, OUTPUT);
   pinMode(PIN_TX_LPF_B, OUTPUT);
@@ -132,13 +136,13 @@ void initPorts(){
 
 void setup()
 {
-  Serial.begin(38400);
+  initPorts();
+  Serial.begin(38400, SERIAL_8N2);
   Serial.flush();
 
   initSettings();
   displayInit();
   initTouch();
-  initPorts();
   initOscillators();
   setFrequency(globalSettings.vfoA.frequency);
 
@@ -165,7 +169,7 @@ void loop(){
   if(TuningMode_e::TUNE_CW == globalSettings.tuningMode){
     cwKeyer();
   }
-  else if(!globalSettings.txCatActive){
+  else {
     checkPTT();
   }
 

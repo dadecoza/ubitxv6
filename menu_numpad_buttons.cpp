@@ -120,8 +120,9 @@ void updateCurrentEnteredFrequency(void)
 
 void osNumpad(uint8_t new_digit)
 {
-  numpadMenuFrequency *= 10;
-  numpadMenuFrequency += new_digit;
+  if (numpadMenuFrequency <= MAX_DIAL_HZ / 10) {
+    numpadMenuFrequency = numpadMenuFrequency * 10 + new_digit;
+  }
   updateCurrentEnteredFrequency();
 }
 
@@ -149,9 +150,11 @@ NUMBER_ONSELECT_GENERATE(9);
 
 void osOk(void)
 {
-  SetActiveVfoFreq(numpadMenuFrequency);
-  SaveSettingsToEeprom();
+  if (numpadMenuFrequency < MIN_DIAL_HZ || numpadMenuFrequency > MAX_DIAL_HZ) {
+    return;
+  }
   setFrequency(numpadMenuFrequency);
+  SaveSettingsToEeprom();
   numpadSelectionMode = ButtonPress_e::NotPressed;
 }
 

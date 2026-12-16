@@ -2,7 +2,6 @@
 #include "nano_gui.h"
 #include "scratch_space.h"
 #include "settings.h"
-#include "si5351.h"
 #include "tuner.h"
 
 /**
@@ -224,6 +223,12 @@ void catReadEEPRom(uint8_t* cmd, uint8_t* response)
   catGetEeprom(read_address+1,response+1);
 }
 
+#ifndef CAT_TX_TIMEOUT_MS
+#define CAT_TX_TIMEOUT_MS 180000UL
+#endif
+static uint32_t cat_tx_started;
+static bool cat_tx_expired;
+
 void processCatCommand(uint8_t* cmd) {
   //A response of a single byte, 0x00, is an ACK, so default to that
   uint8_t response[FT817_MESSAGE_SIZE] = {ACK};
@@ -233,8 +238,7 @@ void processCatCommand(uint8_t* cmd) {
     case Ft817Command_e::SetFrequency:
     {
       uint32_t f = readFreq(cmd);
-      if (globalSettings.txActive || f < SI5351_MIN_FREQUENCY_HZ ||
-          f > SI5351_MAX_FREQUENCY_HZ - 45007000UL) {
+      if (globalSettings.txActive || f < MIN_DIAL_HZ || f > MAX_DIAL_HZ) {
         response[0] = 0xFF;
         break;
       }
@@ -290,12 +294,17 @@ void processCatCommand(uint8_t* cmd) {
         response[0] = 0xFF;
         break;
       }
-      if (!globalSettings.txActive) {
-        globalSettings.txCatActive = true;
-        startTx(globalSettings.tuningMode);
-      }
-      else {
+      if (globalSettings.txActive) {
         response[0] = RACK;
+      } else if (cat_tx_expired || globalSettings.tuningMode != TUNE_SSB) {
+        response[0] = 0xFF;
+      } else {
+        startTx(TUNE_SSB);
+        globalSettings.txCatActive = globalSettings.txActive;
+        cat_tx_started = millis();
+        if (!globalSettings.txCatActive) {
+          response[0] = 0xFF;
+        }
       }
       break;
 
@@ -307,6 +316,7 @@ void processCatCommand(uint8_t* cmd) {
         response[0] = RACK;
       }
       globalSettings.txCatActive = false;
+      cat_tx_expired = false;
       break;
 
     case Ft817Command_e::VfoToggle:
@@ -364,6 +374,12 @@ void checkCAT(){
   static uint8_t current_index = 0;
   static uint32_t last_byte_at;
   const uint32_t now = millis();
+  if (CAT_TX_TIMEOUT_MS && globalSettings.txCatActive &&
+      now - cat_tx_started >= CAT_TX_TIMEOUT_MS) {
+    stopTx();
+    globalSettings.txCatActive = false;
+    cat_tx_expired = true;
+  }
 
   if (current_index && now - last_byte_at >= CAT_RECEIVE_TIMEOUT_MS) {
     current_index = 0;

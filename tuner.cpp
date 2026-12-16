@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "bands.h"
 #include "nano_gui.h"
 #include "pin_definitions.h"
 #include "si5351.h"
@@ -79,6 +80,9 @@ void setFrequency(const unsigned long freq,
                   const bool transmit){
   static const unsigned long FIRST_IF = 45005000UL;
  
+  if (freq < MIN_DIAL_HZ || freq > MAX_DIAL_HZ) {
+    return;
+  }
   setTXFilters(freq);
 
   //Nominal values for the oscillators
@@ -129,25 +133,24 @@ void setFrequency(const unsigned long freq,
  */
  
 void startTx(TuningMode_e tx_mode){
+  const bool split = globalSettings.splitOn && !globalSettings.ritOn;
+  const Vfo_e other_vfo = globalSettings.activeVfo == VFO_A ? VFO_B : VFO_A;
+  const uint32_t tx_freq = globalSettings.ritOn ? globalSettings.ritFrequency
+    : !split ? GetActiveVfoFreq()
+    : other_vfo == VFO_A ? globalSettings.vfoA.frequency : globalSettings.vfoB.frequency;
+  if (globalSettings.txActive || findBandIndexFromFreq(tx_freq) < 0) {
+    return;
+  }
+
   globalSettings.tuningMode = tx_mode;
 
   if (globalSettings.ritOn){
     //save the current as the rx frequency
-    uint32_t rit_tx_freq = globalSettings.ritFrequency;
     globalSettings.ritFrequency = GetActiveVfoFreq();
-    setFrequency(rit_tx_freq,true);
+  } else if (split) {
+    globalSettings.activeVfo = other_vfo;
   }
-  else{
-    if(globalSettings.splitOn){
-      if(Vfo_e::VFO_B == globalSettings.activeVfo){
-        globalSettings.activeVfo = Vfo_e::VFO_A;
-      }
-      else{
-        globalSettings.activeVfo = Vfo_e::VFO_B;
-      }
-    }
-    setFrequency(GetActiveVfoFreq(),true);
-  }
+  setFrequency(tx_freq, true);
 
   digitalWrite(PIN_TX_RXn, 1);//turn on the tx
   globalSettings.txActive = true;

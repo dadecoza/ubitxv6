@@ -1,4 +1,5 @@
 #include <stdint.h>
+int8_t findBandIndexFromFreq(uint32_t frequency);
 
 void getBandString(const uint32_t frequency,
                    char* band_string_out,
