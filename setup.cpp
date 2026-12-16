@@ -1,5 +1,5 @@
 #include "toneAC2/toneAC2.h"
-#include "colors.h"
+#include "color_theme.h"
 #include "encoder.h"
 #include "menu.h"
 #include "morse.h"
@@ -25,12 +25,7 @@
  *  - If the menu item is NOT clicked on, then the menu's prompt is to be displayed
  */
 
-static const unsigned int COLOR_TEXT = DISPLAY_WHITE;
-static const unsigned int COLOR_BACKGROUND = DISPLAY_BLACK;
-static const unsigned int COLOR_TITLE_BACKGROUND = DISPLAY_NAVY;
-static const unsigned int COLOR_SETTING_BACKGROUND = DISPLAY_NAVY;
-static const unsigned int COLOR_ACTIVE_BORDER = DISPLAY_WHITE;
-static const unsigned int COLOR_INACTIVE_BORDER = COLOR_BACKGROUND;
+constexpr uint16_t COLOR_TITLE_BACKGROUND = COLOR_INACTIVE_VFO_BACKGROUND;
 
 static const unsigned int LAYOUT_TITLE_X = 12;
 static const unsigned int LAYOUT_TITLE_Y = 12;
@@ -124,7 +119,7 @@ void initSetting()
   screen.Initialize(&setupMenuLastValue);
   screen.OnValueChange(setupMenuLastValue,b,sizeof(b));
   displayText(b, LAYOUT_SETTING_VALUE_X, LAYOUT_SETTING_VALUE_Y, LAYOUT_SETTING_VALUE_WIDTH, LAYOUT_SETTING_VALUE_HEIGHT, COLOR_TEXT, COLOR_TITLE_BACKGROUND, COLOR_BACKGROUND);
-  displayText(b, LAYOUT_SETTING_REF_VALUE_X, LAYOUT_SETTING_REF_VALUE_Y, LAYOUT_SETTING_REF_VALUE_WIDTH, LAYOUT_SETTING_REF_VALUE_HEIGHT, COLOR_SETTING_BACKGROUND, COLOR_BACKGROUND, COLOR_BACKGROUND);
+  displayText(b, LAYOUT_SETTING_REF_VALUE_X, LAYOUT_SETTING_REF_VALUE_Y, LAYOUT_SETTING_REF_VALUE_WIDTH, LAYOUT_SETTING_REF_VALUE_HEIGHT, COLOR_VERSION_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND);
   setupMenuRawValue = setupMenuLastValue * (int32_t)screen.KnobDivider;
 }
 
@@ -591,11 +586,11 @@ void drawMenu(const MenuItem_t* const items, const uint16_t num_items)
   for(unsigned int i = 1; i < num_items; ++i){
     memcpy_P(&mi,&items[i],sizeof(mi));
     strncpy_P(b,mi.ItemName,sizeof(b));
-    displayText(b, LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (i-1)*LAYOUT_ITEM_PITCH_Y, LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_INACTIVE_BORDER, TextJustification_e::Left);
+    displayText(b, LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (i-1)*LAYOUT_ITEM_PITCH_Y, LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND, TextJustification_e::Left);
   }
   memcpy_P(&mi,&exitMenu,sizeof(mi));
   strncpy_P(b,mi.ItemName,sizeof(b));
-  displayText(b, LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (num_items-1)*LAYOUT_ITEM_PITCH_Y, LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_INACTIVE_BORDER, TextJustification_e::Left);
+  displayText(b, LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (num_items-1)*LAYOUT_ITEM_PITCH_Y, LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_TEXT, COLOR_BACKGROUND, COLOR_BACKGROUND, TextJustification_e::Left);
 }
 
 void movePuck(unsigned int old_index,
@@ -607,7 +602,7 @@ void movePuck(unsigned int old_index,
   }
   else if(((unsigned int)-1) != old_index){
     //Clear old
-    displayRect(LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (old_index*LAYOUT_ITEM_PITCH_Y), LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_INACTIVE_BORDER);
+    displayRect(LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (old_index*LAYOUT_ITEM_PITCH_Y), LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_BACKGROUND);
   }
   //Draw new
   displayRect(LAYOUT_ITEM_X, LAYOUT_ITEM_Y + (new_index*LAYOUT_ITEM_PITCH_Y), LAYOUT_ITEM_WIDTH, LAYOUT_ITEM_HEIGHT, COLOR_ACTIVE_BORDER);

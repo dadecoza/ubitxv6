@@ -10,7 +10,6 @@ void drawButton(Button* button)
 {
   uint16_t tc = COLOR_INACTIVE_TEXT;
   uint16_t bgc = COLOR_INACTIVE_BACKGROUND;
-  const uint16_t bdc = COLOR_INACTIVE_BORDER;
   switch(button->status())
   {
     case ButtonStatus_e::Stateless://Fallthrough intended
@@ -40,7 +39,8 @@ void drawButton(Button* button)
     //Serial.println(F("No text for button!"));
     return;
   }
-  displayText(b, button->x, button->y, button->w, button->h, tc, bgc, bdc);
+  displayFillrect(button->x, button->y, button->w, button->h, bgc);
+  displayLabel(b, button->x, button->y, button->w, button->h, tc);
 }
 
 void extractAndDrawButton(Button* button_out, const Button* button_P)

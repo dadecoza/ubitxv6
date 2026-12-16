@@ -15,7 +15,9 @@ void displayHline(unsigned int x, unsigned int y, unsigned int l, unsigned int c
 void displayVline(unsigned int x, unsigned int y, unsigned int l, unsigned int c);
 void displayRect(unsigned int x,unsigned int y,unsigned int w,unsigned int h,unsigned int c);
 void displayFillrect(unsigned int x,unsigned int y,unsigned int w,unsigned int h,unsigned int c);
-void displayChar(int16_t x, int16_t y, unsigned char c, uint16_t color, uint16_t bg);
+void displayDigit(int16_t x, int16_t baseline, unsigned char c, uint16_t color);
+// A zero width left-aligns the glyph ink at x.
+void displayLabel(const char* text, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color);
 void displayText(const char *const text, int x1, int y1, int w, int h, int color, int background, int border, TextJustification_e justification = TextJustification_e::Center);
 
 /* these functions are called universally to update the display */

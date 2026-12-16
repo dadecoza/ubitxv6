@@ -45,8 +45,10 @@ static void refreshMainMenu(bool full)
     const Vfo_e vfo = static_cast<Vfo_e>(i);
     uint32_t& rendered = i == 0 ? rendered_a : rendered_b;
     const uint32_t frequency = i == 0 ? globalSettings.vfoA.frequency : globalSettings.vfoB.frequency;
-    if (full || vfo_changed || split_changed || rendered != frequency) {
-      drawVfoDigits(vfo, frequency, rendered, full, full || vfo_changed || split_changed);
+    const bool repaint = full || vfo_changed || split_changed ||
+      (vfo == globalSettings.activeVfo && rendered_rit != globalSettings.ritOn);
+    if (repaint || rendered != frequency) {
+      drawVfoDigits(vfo, frequency, rendered, repaint);
       rendered = frequency;
     }
   }
@@ -70,10 +72,6 @@ static void refreshMainMenu(bool full)
       extractAndDrawButton(&button, &bCw);
     }
   }
-  if ((full && globalSettings.ritOn) || (!full && rendered_rit != globalSettings.ritOn)) {
-    drawRitFrequency();
-  }
-
   rendered_vfo = globalSettings.activeVfo;
   rendered_mode = mode;
   rendered_split = globalSettings.splitOn;
@@ -91,8 +89,7 @@ void drawMainMenu(void)
     extractAndDrawButton(&button,bp);
   }
   refreshMainMenu(true);
-  drawVersion();
-  drawCallsign();
+  drawHeader();
 
   ltoa(GetActiveVfoFreq(),b,10);
   morseText(b);

@@ -10,5 +10,5 @@ trap 'rm -r "$test_dir"' EXIT
 
 "${CXX:-c++}" -std=c++17 -g -fsanitize=undefined -fno-sanitize-recover=all \
   -ffunction-sections -fdata-sections -Wl,--gc-sections \
-  -I tests/host -I . tests/host/display.cpp menu_main_buttons.cpp utils.cpp -o "$test_dir/display"
-"$test_dir/display"
+  -I tests/host -I . tests/host/display.cpp menu_main_buttons.cpp utils.cpp button.cpp menu_utils.cpp settings.cpp bands.cpp callsign.cpp version.cpp -o "$test_dir/display"
+"$test_dir/display" ${DISPLAY_DUMP_DIR:+"$DISPLAY_DUMP_DIR"}

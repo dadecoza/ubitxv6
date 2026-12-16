@@ -66,10 +66,6 @@ void displayFillrect(unsigned int x,unsigned int y,unsigned int w,unsigned int h
   tft.fillRect(x,y,w,h,c);
 }
 
-void displayChar(int16_t x, int16_t y, unsigned char c, uint16_t color, uint16_t bg) {
-  tft.drawCharGFX(x,y,c,color,bg,1);
-}
-
 void displayRawText(const char *text, int x1, int y1, int w, int color, int background){
   tft.setTextColor(color,background);
   tft.setCursor(x1,y1);
@@ -77,27 +73,37 @@ void displayRawText(const char *text, int x1, int y1, int w, int color, int back
   tft.print(text);
 }
 
-void displayText(const char *const text, int x1, int y1, int w, int h, int color, int background, int border, TextJustification_e justification)
-{
-  displayFillrect(x1, y1, w ,h, background);
-  displayRect(x1, y1, w ,h, border);
+void displayDigit(int16_t x, int16_t baseline, unsigned char c, uint16_t color) {
+  tft.drawCharGFX(x, baseline, c, color, 0, 2);
+}
 
-  int16_t x1_out;
-  int16_t y1_out;
-  uint16_t width_out;
-  uint16_t height_out;
-  tft.getTextBounds(text,x1,y1,&x1_out,&y1_out,&width_out,&height_out,w);
-  if(TextJustification_e::Center == justification){
-    x1 += (w - ( (int32_t)width_out + (x1_out-x1)))/2;
+static void drawAlignedText(const char* text, int16_t x, int16_t y, int16_t w, int16_t h,
+                            uint16_t color, TextJustification_e justification) {
+  int16_t left, top;
+  uint16_t width, height;
+  tft.getTextBounds(text, 0, 0, &left, &top, &width, &height, w);
+  int16_t spare = w - int16_t(width);
+  if (justification == Center) {
+    x += spare / 2;
+  } else if (justification == Right) {
+    x += spare;
   }
-  else if(TextJustification_e::Right == justification){
-    x1 += w - ((int32_t)width_out + (x1_out-x1));
+  displayRawText(text, x - left, y + (h - int16_t(height)) / 2 - top, w, color, 0);
+}
+
+void displayLabel(const char* text, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+  drawAlignedText(text, x, y, w ? w : 320 - x, h, color, w ? Center : Left);
+}
+
+void displayText(const char *const text, int x, int y, int w, int h, int color,
+                 int background, int border, TextJustification_e justification) {
+  displayFillrect(x, y, w, h, background);
+  displayRect(x, y, w, h, border);
+  if (justification == Left) {
+    x += 2;
+    w -= 2;
   }
-  else{
-    x1 += 2;//Give a little bit of padding from the border
-  }
-  y1 += (ubitx_font->yAdvance + h - ( (int32_t)height_out))/2;
-  displayRawText(text,x1,y1,w,color,background);
+  drawAlignedText(text, x, y, w, h, color, justification);
 }
 
 void drawCross(int16_t x_center,int16_t y_center,uint16_t color)
