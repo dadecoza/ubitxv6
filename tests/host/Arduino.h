@@ -9,6 +9,7 @@ constexpr uint8_t A0=14, A1=15, A2=16, A3=17, A6=20, A7=21;
 constexpr uint8_t LOW=0, HIGH=1, OUTPUT=1;
 using std::size_t;
 uint32_t millis();
+int digitalRead(uint8_t pin);
 void digitalWrite(uint8_t pin, uint8_t level);
 void pinMode(uint8_t pin, uint8_t mode);
 

@@ -217,7 +217,7 @@ void catGetEeprom(const uint16_t read_address, uint8_t* response)
 //Maps some of the fixed memory layout of the FT817's EEPROM
 void catReadEEPRom(uint8_t* cmd, uint8_t* response)
 {
-  const uint16_t read_address = cmd[P1] << 8 | cmd[P2];
+  const uint16_t read_address = uint16_t(cmd[P1]) << 8 | cmd[P2];
 
   catGetEeprom(read_address,response);
   catGetEeprom(read_address+1,response+1);

@@ -66,31 +66,6 @@ unsigned char doingCAT = 0;
  */
 
 /**
- * The PTT is checked only if we are not already in a cw transmit session
- * If the PTT is pressed, we shift to the ritbase if the rit was on
- * flip the T/R line to T and update the display to denote transmission
- */
-
-void checkPTT(){
-  //we don't check for ptt when transmitting cw
-  if (globalSettings.cwExpirationTimeMs > 0){
-    return;
-  }
-    
-  static bool was_pressed = true; // An already-held PTT must be released after reset.
-  const bool pressed = digitalRead(PIN_PTT) == LOW;
-  const bool new_press = pressed && !was_pressed;
-  was_pressed = pressed;
-  if (new_press && !globalSettings.txActive){
-    startTx(TuningMode_e::TUNE_SSB);
-    delay(50); //debounce the PTT
-  }
-	
-  if (!pressed && globalSettings.txActive && !globalSettings.txCatActive)
-    stopTx();
-}
-
-/**
  * The settings are read from EEPROM. The first time around, the values may not be 
  * present or out of range, in this case, some intelligent defaults are copied into the 
  * variables.
@@ -146,8 +121,12 @@ void setup()
   initOscillators();
   setFrequency(globalSettings.vfoA.frequency);
 
-  //Run initial calibration routine if button is pressed during power up
-  if(ButtonPress_e::NotPressed != CheckTunerButton()){
+  // Setup can also be called after a settings reset. Only a boot can
+  // enter calibration through the startup gesture.
+  static bool first_setup = true;
+  const bool calibrate = first_setup && ButtonPress_e::NotPressed != CheckTunerButton();
+  first_setup = false;
+  if (calibrate) {
     setupTouch();
     SetActiveVfoMode(VfoMode_e::VFO_MODE_USB);
     setFrequency(10000000L);

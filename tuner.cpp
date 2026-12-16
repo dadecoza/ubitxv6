@@ -180,6 +180,28 @@ void stopTx(){
   drawTx();
 }
 
+void checkPTT(){
+  // Treat PTT as held until an idle input has been observed after reset.
+  static bool stable_pressed = true;
+  static bool last_sample = true;
+  static uint32_t changed_at;
+  const bool pressed = digitalRead(PIN_PTT) == LOW;
+  const uint32_t now = millis();
+  if (pressed != last_sample) {
+    last_sample = pressed;
+    changed_at = now;
+  }
+  if (pressed == stable_pressed || now - changed_at < 20) {
+    return;
+  }
+  stable_pressed = pressed;
+  if (pressed && !globalSettings.txActive) {
+    startTx(TUNE_SSB);
+  } else if (!pressed && globalSettings.txActive && !globalSettings.txCatActive) {
+    stopTx();
+  }
+}
+
 /**
  * ritEnable is called with a frequency parameter that determines
  * what the tx frequency will be

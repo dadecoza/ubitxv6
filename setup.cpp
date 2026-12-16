@@ -186,7 +186,7 @@ void ssLocalOscInitialize(long int* start_value_out){
 }
 void ssLocalOscValidate(const long int candidate_value_in, long int* validated_value_out)
 {
-  *validated_value_out = candidate_value_in;//No check - allow anything
+  *validated_value_out = LIMIT(candidate_value_in, -2000000L, 2000000L);
 }
 void ssLocalOscChange(const long int new_value, char* buff_out, const size_t buff_out_size)
 {

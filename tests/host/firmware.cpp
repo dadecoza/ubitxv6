@@ -4,6 +4,7 @@
 #include "pin_definitions.h"
 #include "settings.h"
 #include "touch.h"
+#include "ui_touch.h"
 #include "tuner.h"
 
 #include <cassert>
@@ -15,6 +16,11 @@ MockSpi SPI;
 static uint32_t clock_ms = 0;
 static uint32_t clocks[3];
 static bool tx_pin;
+static bool ptt_pressed;
+int digitalRead(uint8_t pin) {
+  assert(pin == PIN_PTT);
+  return ptt_pressed ? LOW : HIGH;
+}
 uint32_t millis() { return clock_ms; }
 void pinMode(uint8_t, uint8_t) {}
 void digitalWrite(uint8_t pin, uint8_t level) {
@@ -83,6 +89,9 @@ static void testCat() {
   assert(GetActiveVfoMode() == VFO_MODE_USB);
   send({0, 0x7A, 0x74, 0, 1}, {0xFF});
   send({0x99, 0x99, 0x99, 0x99, 1}, {0xFF});
+  send({0x03, 0x00, 0x00, 0x01, 1}, {0xFF});
+  send({0x03, 0x00, 0x00, 0x00, 1}, {0});
+  send(set40, {0});
   assert(GetActiveVfoFreq() == 7074000);
   clock_ms = UINT32_MAX - 100;
   send({0, 0x70}, {});
@@ -118,11 +127,30 @@ static void testCat() {
   command(0x88, 0);
   assert(!tx_pin && GetActiveVfoFreq() == 7075000 && globalSettings.ritFrequency == 7074000);
   ritDisable();
-  startTx(TUNE_SSB); // Physical PTT enters this path.
+  ptt_pressed = true;
+  checkPTT();
+  clock_ms += 30;
+  checkPTT();
+  assert(!tx_pin); // Held across startup.
+  ptt_pressed = false;
+  checkPTT();
+  clock_ms += 21;
+  checkPTT();
+  ptt_pressed = true;
+  checkPTT();
+  assert(!tx_pin);
+  clock_ms += 21;
+  checkPTT();
+  assert(tx_pin);
   command(0x08, 0xF0);
   command(0x88, 0xF0);
   assert(tx_pin && !globalSettings.txCatActive);
-  stopTx();
+  ptt_pressed = false;
+  checkPTT();
+  assert(tx_pin);
+  clock_ms += 21;
+  checkPTT();
+  assert(!tx_pin);
   setFrequency(7250000);
   command(0x08, 0xFF);
   assert(!tx_pin && !globalSettings.txCatActive);
@@ -137,8 +165,34 @@ static void testCat() {
   command(0x08, 0);
   command(0x88, 0);
 }
+static void testTouchEvents() {
+  LoadDefaultSettings();
+  Point point{};
+  SPI.pressed = true;
+  clock_ms += 4;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+  clock_ms += 60;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+  SPI.pressed = false;
+  clock_ms += 4;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+  clock_ms += 50;
+  assert(checkTouch(&point) == ButtonPress_e::ShortPress);
+  assert(point.x == 93 && point.y == 70);
+  SPI.pressed = true;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+  clock_ms += 3000;
+  assert(checkTouch(&point) == ButtonPress_e::LongPress);
+  clock_ms += 3000;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+  SPI.pressed = false;
+  clock_ms += 60;
+  assert(checkTouch(&point) == ButtonPress_e::NotPressed);
+}
+
 int main() {
   testCalibration();
   testCat();
+  testTouchEvents();
   std::cout << "Firmware host regressions passed\n";
 }
